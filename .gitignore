@@ -7,3 +7,8 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+.publish.local.json
+.harvest-state.json
+LOCAL_WORKFLOW.md
+AGENTS.md
+agents/

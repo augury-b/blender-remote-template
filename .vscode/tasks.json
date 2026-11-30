@@ -2,6 +2,18 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Initialize / Configure Library",
+      "type": "shell",
+      "command": "python publish.py --init",
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Publish Blender Asset Library",
       "type": "shell",
       "command": "python publish.py",
@@ -9,6 +21,18 @@
         "kind": "build",
         "isDefault": true
       },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Scan Projects for New Assets (Dry Run)",
+      "type": "shell",
+      "command": "python publish.py --scan",
+      "group": "build",
       "presentation": {
         "reveal": "always",
         "panel": "shared",
