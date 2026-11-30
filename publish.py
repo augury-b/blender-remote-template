@@ -414,7 +414,7 @@ def run_bootstrap_wizard(
 
     meta["name"] = lib_name
     meta["contact"] = contact
-    meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    meta_path.write_bytes((json.dumps(meta, indent=2) + "\n").encode("utf-8"))
 
     default_auto = "Y/n" if local_cfg.get("auto_catalogs", True) else "y/N"
     auto_ans = input(f"  5. Enable automatic catalog tree & smart keyword tagging? [{default_auto}]: ").strip().lower()
@@ -1840,10 +1840,11 @@ def sync_catalog_file(root_dir: Path, catalog_defs: dict[str, str]) -> dict[str,
         lines.append(f"{path_to_uuid[cat_path]}:{cat_path}:{display_name}")
 
     desired_content = "\n".join(lines) + "\n"
-    existing_content = cats_file.read_text(encoding="utf-8") if cats_file.is_file() else None
+    existing_bytes = cats_file.read_bytes() if cats_file.is_file() else None
+    desired_bytes = desired_content.encode("utf-8")
 
-    if existing_content != desired_content:
-        cats_file.write_text(desired_content, encoding="utf-8")
+    if existing_bytes != desired_bytes:
+        cats_file.write_bytes(desired_bytes)
         print(f"[OK] Updated {cats_file.name} ({len(catalog_defs)} catalogs).")
     else:
         print(f"[OK] {cats_file.name} already up to date ({len(catalog_defs)} catalogs).")
@@ -2221,6 +2222,39 @@ def _resolve_rel_url(root_dir: Path, url_str: str) -> Path | None:
     return candidate
 
 
+def normalize_index_line_endings(root_dir: Path) -> None:
+    """Ensure generated JSON files use LF endings and recompute SHA-256 hashes cleanly."""
+    v1_dir = root_dir / "_v1"
+    meta_path = root_dir / "_asset-library-meta.json"
+    if not v1_dir.is_dir() or not meta_path.is_file():
+        return
+
+    for page_path in sorted(v1_dir.glob("assets-*.json")):
+        raw = page_path.read_bytes()
+        if b"\r\n" in raw:
+            page_path.write_bytes(raw.replace(b"\r\n", b"\n"))
+
+    index_path = v1_dir / "asset-index.json"
+    if index_path.is_file():
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+        for page_ref in index_data.get("pages", []):
+            page_url = page_ref.get("url", "")
+            page_path = _resolve_rel_url(root_dir, page_url)
+            if page_path and page_path.is_file():
+                page_ref["hash"] = _sha256_prefixed(page_path)
+        index_path.write_bytes((json.dumps(index_data, indent=2) + "\n").encode("utf-8"))
+
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        api_v1 = (meta.get("api_versions") or {}).get("v1")
+        if isinstance(api_v1, dict):
+            api_v1["hash"] = _sha256_prefixed(index_path)
+        meta_path.write_bytes((json.dumps(meta, indent=2) + "\n").encode("utf-8"))
+    else:
+        raw_meta = meta_path.read_bytes()
+        if b"\r\n" in raw_meta:
+            meta_path.write_bytes(raw_meta.replace(b"\r\n", b"\n"))
+
+
 def _check_privacy_in_repo(root_dir: Path, errors: list[str]) -> None:
     """Ensure local private files stay untracked and no forbidden paths or drive paths exist in repo."""
     if (root_dir / ".git").exists():
@@ -2299,7 +2333,13 @@ def validate_repository(root_dir: Path) -> bool:
         return False
 
     try:
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta_bytes = meta_path.read_bytes()
+        if b"\r\n" in meta_bytes:
+            errors.append(
+                "_asset-library-meta.json: contains CRLF (\\r\\n) line endings; "
+                "run 'python publish.py --build-only' to normalize to LF."
+            )
+        meta = json.loads(meta_bytes.decode("utf-8"))
     except json.JSONDecodeError as ex:
         errors.append(f"Invalid JSON in _asset-library-meta.json: {ex}")
         _print_validation_result(errors)
@@ -2330,7 +2370,13 @@ def validate_repository(root_dir: Path) -> bool:
         )
 
     try:
-        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+        index_bytes = index_path.read_bytes()
+        if b"\r\n" in index_bytes:
+            errors.append(
+                f"{api_v1['url']}: contains CRLF (\\r\\n) line endings; "
+                "run 'python publish.py --build-only' to normalize to LF."
+            )
+        index_data = json.loads(index_bytes.decode("utf-8"))
     except json.JSONDecodeError as ex:
         errors.append(f"Invalid JSON in {api_v1['url']}: {ex}")
         _print_validation_result(errors)
@@ -2365,7 +2411,13 @@ def validate_repository(root_dir: Path) -> bool:
             )
 
         try:
-            page_data = json.loads(page_path.read_text(encoding="utf-8"))
+            page_bytes = page_path.read_bytes()
+            if b"\r\n" in page_bytes:
+                errors.append(
+                    f"{page_url}: contains CRLF (\\r\\n) line endings; "
+                    "run 'python publish.py --build-only' to normalize to LF."
+                )
+            page_data = json.loads(page_bytes.decode("utf-8"))
         except json.JSONDecodeError as ex:
             errors.append(f"Invalid JSON in {page_url}: {ex}")
             continue
@@ -2667,12 +2719,13 @@ def main() -> None:
         keep_import_method=args.keep_import_method,
     )
 
-    # 4. Generate native Blender asset listing & WebP thumbnails
+    # 4. Generate native Blender asset listing & WebP thumbnails, then normalize LF line endings
     run_cmd(
         [str(blender.path), "-b", "-c", "asset_listing", "generate", "."],
         "Generating Asset Listing & Previews",
         cwd=repo_root,
     )
+    normalize_index_line_endings(repo_root)
 
     if did_harvest_changes and has_sources:
         refreshed_cands, refreshed_stats = scan_source_projects(
