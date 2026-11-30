@@ -15,6 +15,30 @@
         "clear": true
       },
       "problemMatcher": []
+    },
+    {
+      "label": "Build Asset Library (Local Only)",
+      "type": "shell",
+      "command": "python publish.py --build-only",
+      "group": "build",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Validate Asset Library Index",
+      "type": "shell",
+      "command": "python publish.py --validate",
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "clear": true
+      },
+      "problemMatcher": []
     }
   ]
 }

@@ -1,6 +1,9 @@
 *.blend1
 *.blend2
 *.blend@
+_temp_*.py
+*.pyc
+__pycache__/
+.venv/
 .DS_Store
 Thumbs.db
-__pycache__/

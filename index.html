@@ -5,24 +5,570 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Blender Remote Asset Library</title>
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #18181b; color: #f4f4f5; max-width: 600px; margin: 80px auto; padding: 0 20px; line-height: 1.6; }
-    code { background: #27272a; padding: 4px 8px; border-radius: 4px; color: #38bdf8; font-family: monospace; }
-    h1 { color: #fafafa; }
-    .card { background: #27272a; padding: 20px; border-radius: 8px; margin-top: 20px; }
+    :root {
+      --bg: #0f1014;
+      --surface: #18181b;
+      --surface-2: #222328;
+      --border: #2e3038;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .stat-pill strong { color: var(--text); }
+
+    .connect-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 28px;
+    }
+    .connect-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .connect-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .url-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .url-box {
+      flex: 1 1 280px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      color: var(--accent);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    button.copy-btn {
+      background: var(--accent);
+      color: #082f49;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    button.copy-btn:hover { opacity: 0.9; }
+    ol.steps {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    ol.steps strong { color: var(--text); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .search-input {
+      flex: 1 1 260px;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .pill-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .pill-btn:hover { border-color: var(--accent); color: var(--text); }
+    .pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .asset-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .asset-card:hover {
+      border-color: #464956;
+      transform: translateY(-2px);
+    }
+    .thumb-wrap {
+      aspect-ratio: 1 / 1;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-placeholder {
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 16px;
+    }
+    .card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .catalog-path {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 0.73rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.type { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+    .badge.import { color: var(--green); background: var(--green-soft); border-color: transparent; }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+    .tag {
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+    .notice {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .notice code {
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--accent);
+    }
+    footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
   </style>
 </head>
 <body>
-  <h1>🔮 Blender Remote Asset Library</h1>
-  <p>This URL hosts a remote asset repository for <strong>Blender 5.2+</strong>.</p>
-  
-  <div class="card">
-    <h3>How to Connect in Blender:</h3>
-    <ol>
-      <li>Open <strong>Edit &rarr; Preferences &rarr; Asset Libraries</strong>.</li>
-      <li>Click <strong>+ &rarr; Add Remote Asset Library</strong>.</li>
-      <li>Paste this repository's GitHub Pages URL.</li>
-      <li>In the Asset Browser, set <strong>Import Method</strong> to <strong>Append</strong>.</li>
-    </ol>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="lib-title">🔮 Blender Remote Asset Library</h1>
+        <p class="subtitle" id="lib-subtitle">
+          Remote asset repository for Blender 5.2+ (5.2 LTS, 5.3, and newer).
+        </p>
+      </div>
+      <div class="stats" id="stats-bar">
+        <span class="stat-pill"><strong id="stat-assets">—</strong> assets</span>
+        <span class="stat-pill"><strong id="stat-size">—</strong> total</span>
+        <span class="stat-pill" id="stat-compat"><strong>Blender 5.2+</strong></span>
+      </div>
+    </header>
+
+    <section class="connect-card">
+      <div class="connect-header">
+        <h2>Connect in Blender</h2>
+      </div>
+      <div class="url-row">
+        <div class="url-box" id="library-url">https://&lt;YOUR-USERNAME&gt;.github.io/&lt;YOUR-REPO-NAME&gt;/</div>
+        <button class="copy-btn" id="copy-btn" type="button">Copy Library URL</button>
+      </div>
+      <ol class="steps">
+        <li>Open <strong>Edit &rarr; Preferences &rarr; Asset Libraries</strong> in Blender 5.2+.</li>
+        <li>Click <strong>+ &rarr; Add Remote Asset Library</strong> and paste the URL above.</li>
+        <li>In the <strong>Asset Browser</strong>, set Import Method to <strong>Append</strong> (or leave on Follow Preferences if assets stamp Append).</li>
+      </ol>
+    </section>
+
+    <div class="toolbar">
+      <input
+        id="search-input"
+        class="search-input"
+        type="search"
+        placeholder="Search assets, tags, types, or catalogs..."
+        aria-label="Search assets"
+      >
+      <span class="stat-pill" id="result-count">Loading catalog...</span>
+    </div>
+
+    <div class="filter-pills" id="catalog-filters"></div>
+    <div id="gallery-root" class="notice">Loading asset index...</div>
+
+    <footer>
+      <span id="footer-contact">Powered by Blender Remote Asset Libraries</span>
+      <span><a href="https://github.com/augury-b/blender-remote-template" target="_blank" rel="noopener">Template Repository</a> &middot; <a href="https://augury-b.github.io/blender-assets/" target="_blank" rel="noopener">Live Example</a></span>
+    </footer>
   </div>
+
+  <script>
+    const FALLBACK_URL = "https://<YOUR-USERNAME>.github.io/<YOUR-REPO-NAME>/";
+    const TYPE_LABELS = {
+      MATERIAL: "Material",
+      NODETREE: "Node Group",
+      OBJECT: "Object",
+      COLLECTION: "Collection",
+      ACTION: "Action",
+      WORLD: "World",
+      BRUSH: "Brush"
+    };
+
+    let allAssets = [];
+    let catalogMap = new Map();
+    let activeCatalog = "ALL";
+    let searchQuery = "";
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      let idx = 0;
+      let val = bytes;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx++;
+      }
+      return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+    }
+
+    function computeLibraryUrl() {
+      if (window.location.protocol === "file:") {
+        return FALLBACK_URL;
+      }
+      const cleanPath = window.location.pathname.replace(/index\.html$/i, "");
+      const withTrailing = cleanPath.endsWith("/") ? cleanPath : cleanPath + "/";
+      return window.location.origin + withTrailing;
+    }
+
+    function formatImportMethod(method) {
+      if (!method) return "";
+      if (method === "APPEND") return "Append";
+      if (method === "APPEND_REUSE") return "Append (Reuse)";
+      if (method === "LINK") return "Link";
+      if (method === "PACK" || method === "ASSET_IMPORT_PACK") return "Pack";
+      return method;
+    }
+
+    function renderFilters() {
+      const container = document.getElementById("catalog-filters");
+      const usedPaths = new Set();
+      for (const asset of allAssets) {
+        const catId = asset.meta?.catalog_id;
+        if (catId && catalogMap.has(catId)) {
+          usedPaths.add(catalogMap.get(catId));
+        }
+      }
+      const paths = ["ALL", ...Array.from(usedPaths).sort()];
+      container.innerHTML = paths
+        .map((path) => {
+          const label = path === "ALL" ? "All Categories" : path;
+          const activeClass = activeCatalog === path ? "active" : "";
+          return `<button type="button" class="pill-btn ${activeClass}" data-cat="${escapeHtml(path)}">${escapeHtml(label)}</button>`;
+        })
+        .join("");
+
+      container.querySelectorAll("button[data-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeCatalog = btn.getAttribute("data-cat");
+          renderFilters();
+          renderGallery();
+        });
+      });
+    }
+
+    function renderGallery() {
+      const root = document.getElementById("gallery-root");
+      const countEl = document.getElementById("result-count");
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = allAssets.filter((asset) => {
+        const catPath = catalogMap.get(asset.meta?.catalog_id) || "";
+        if (activeCatalog !== "ALL" && catPath !== activeCatalog) {
+          return false;
+        }
+        if (!q) return true;
+        const tags = (asset.meta?.tags || []).join(" ");
+        const typeLabel = TYPE_LABELS[asset.id_type] || asset.id_type || "";
+        const haystack = `${asset.name} ${typeLabel} ${catPath} ${tags}`.toLowerCase();
+        return haystack.includes(q);
+      });
+
+      countEl.textContent = `${filtered.length} of ${allAssets.length} shown`;
+
+      if (allAssets.length === 0) {
+        root.className = "notice";
+        root.innerHTML =
+          "No assets published yet — drop your <code>.blend</code> files into <code>assets/</code> and run <code>python publish.py</code>.";
+        return;
+      }
+
+      if (filtered.length === 0) {
+        root.className = "notice";
+        root.innerHTML = "No matching assets found for your current search or category filter.";
+        return;
+      }
+
+      root.className = "grid";
+      root.innerHTML = filtered
+        .map((asset) => {
+          const thumbUrl = asset.thumbnail?.url;
+          const thumbHtml = thumbUrl
+            ? `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(asset.name)}" loading="lazy">`
+            : `<div class="thumb-placeholder">No preview thumbnail</div>`;
+
+          const typeLabel = TYPE_LABELS[asset.id_type] || asset.id_type || "Asset";
+          const minVer = asset.bl_versions?.min ? `Blender ${asset.bl_versions.min}+` : "Blender 5.2+";
+          const importLabel = formatImportMethod(asset.meta?.preferred_import_method);
+          const catPath = catalogMap.get(asset.meta?.catalog_id) || "Uncategorized";
+          const tags = asset.meta?.tags || [];
+
+          return `
+            <article class="asset-card">
+              <div class="thumb-wrap">${thumbHtml}</div>
+              <div class="card-body">
+                <h3 class="card-title">${escapeHtml(asset.name)}</h3>
+                <div class="catalog-path">${escapeHtml(catPath)}</div>
+                <div class="badges">
+                  <span class="badge type">${escapeHtml(typeLabel)}</span>
+                  <span class="badge">${escapeHtml(minVer)}</span>
+                  ${importLabel ? `<span class="badge import">${escapeHtml(importLabel)}</span>` : ""}
+                </div>
+                ${
+                  tags.length
+                    ? `<div class="tags">${tags
+                        .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
+                        .join("")}</div>`
+                    : ""
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    async function loadLibrary() {
+      const libUrl = computeLibraryUrl();
+      document.getElementById("library-url").textContent = libUrl;
+
+      const copyBtn = document.getElementById("copy-btn");
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(libUrl);
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => (copyBtn.textContent = "Copy Library URL"), 1800);
+        } catch {
+          copyBtn.textContent = "Copy manually";
+        }
+      });
+
+      if (window.location.protocol === "file:") {
+        document.getElementById("gallery-root").innerHTML =
+          "Preview gallery cannot load JSON via <code>file://</code> due to browser CORS rules. " +
+          "Run <code>python -m http.server 8000</code> in this folder or open your GitHub Pages URL.";
+        document.getElementById("result-count").textContent = "Local file mode";
+        return;
+      }
+
+      try {
+        const metaRes = await fetch("_asset-library-meta.json", { cache: "no-cache" });
+        if (metaRes.ok) {
+          const meta = await metaRes.json();
+          if (meta.name && meta.name !== "Your Asset Library") {
+            document.title = meta.name;
+            document.getElementById("lib-title").textContent = `🔮 ${meta.name}`;
+          }
+          if (meta.contact?.name && meta.contact.name !== "Your Name") {
+            const footer = document.getElementById("footer-contact");
+            footer.innerHTML = meta.contact.url && meta.contact.url !== "https://example.org/"
+              ? `Maintained by <a href="${escapeHtml(meta.contact.url)}" target="_blank" rel="noopener">${escapeHtml(meta.contact.name)}</a>`
+              : `Maintained by ${escapeHtml(meta.contact.name)}`;
+          }
+        }
+
+        const idxRes = await fetch("_v1/asset-index.json", { cache: "no-cache" });
+        if (!idxRes.ok) throw new Error(`HTTP ${idxRes.status}`);
+        const idx = await idxRes.json();
+
+        document.getElementById("stat-assets").textContent = String(idx.asset_count ?? 0);
+        document.getElementById("stat-size").textContent = formatBytes(idx.asset_size_bytes ?? 0);
+
+        for (const cat of idx.catalogs || []) {
+          for (const uuid of cat.uuids || []) {
+            catalogMap.set(uuid, cat.path);
+          }
+        }
+
+        const pageResponses = await Promise.all(
+          (idx.pages || []).map((p) => fetch(p.url, { cache: "no-cache" }).then((r) => r.json()))
+        );
+        allAssets = pageResponses.flatMap((page) => page.assets || []);
+
+        const versions = allAssets
+          .map((a) => a.bl_versions?.min)
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        if (versions.length > 0) {
+          document.getElementById("stat-compat").innerHTML = `<strong>Blender ${escapeHtml(versions[0])}+</strong>`;
+        }
+
+        renderFilters();
+        renderGallery();
+      } catch (err) {
+        document.getElementById("gallery-root").className = "notice";
+        document.getElementById("gallery-root").textContent =
+          `Could not load _v1/asset-index.json (${err.message}).`;
+        document.getElementById("result-count").textContent = "Unavailable";
+      }
+    }
+
+    document.getElementById("search-input").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderGallery();
+    });
+
+    loadLibrary();
+  </script>
 </body>
 </html>
